@@ -1,0 +1,110 @@
+stages:
+  - build
+  - deploy
+  - log
+
+# ===== DEV BUILD =====
+build_dev:
+  stage: build
+  variables:
+    GIT_CLEAN_FLAGS: none
+  before_script:
+    - echo "Build running for DEV..."
+  script:
+    - export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+    - export PATH=$JAVA_HOME/bin:$PATH
+    - java -version     # ✅ Java versiyasini tekshirish
+    - mvn -version      # ✅ Maven Java 21 bilan ishlayaptimi tekshirish
+    - cat "$APPLICATION_DEV_PROPERTIES" > "$(pwd)/src/main/resources/application.properties"
+    - mvn clean install
+  after_script:
+    - echo "Build finish (DEV)"
+  tags:
+    - uwed(192.168.23.34)-gitlab-runner-DEV
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev"'
+
+# ===== PROD BUILD =====
+build_prod:
+  stage: build
+  variables:
+    GIT_CLEAN_FLAGS: none
+  before_script:
+    - echo "Build running for PROD..."
+  script:
+    - export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+    - export PATH=$JAVA_HOME/bin:$PATH
+    - java -version     # ✅ Java versiyasini tekshirish
+    - mvn -version      # ✅ Maven Java 21 bilan ishlayaptimi tekshirish
+    - cat "$APPLICATION_PROD_PROPERTIES" > "$(pwd)/src/main/resources/application.properties"
+    - mvn clean install
+  after_script:
+    - echo "Build finish (PROD)"
+  tags:
+    - uwed(192.168.23.34)-gitlab-runner
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+# ===== DEV DEPLOY =====
+deploy_dev:
+  variables:
+    GIT_CLEAN_FLAGS: none
+  stage: deploy
+  before_script:
+    - echo "Deployment running DEV..."
+  script:
+    - echo "$SUDO_PASSWORD" | sudo -S systemctl restart $TEST_SERVICE_NAME
+    - sudo systemctl status $TEST_SERVICE_NAME
+  after_script:
+    - echo "Deployment succeed DEV"
+  tags:
+    - uwed(192.168.23.34)-gitlab-runner-DEV
+  when: manual
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev"'
+
+# ===== PROD DEPLOY =====
+deploy_prod:
+  variables:
+    GIT_CLEAN_FLAGS: none
+  stage: deploy
+  before_script:
+    - echo "Deployment running PROD..."
+  script:
+    - echo "$SUDO_PASSWORD" | sudo -S systemctl restart $PROD_SERVICE_NAME
+    - sudo systemctl status $PROD_SERVICE_NAME
+  after_script:
+    - echo "Deployment succeed"
+  tags:
+    - uwed(192.168.23.34)-gitlab-runner
+  when: manual
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+
+# ===== DEV LOG =====
+log_dev:
+  variables:
+    GIT_STRATEGY: none
+    GIT_CHECKOUT: "false"
+  stage: log
+  script:
+    - sudo journalctl -fu $TEST_SERVICE_NAME
+  tags:
+    - uwed(192.168.23.34)-gitlab-runner-DEV
+  when: manual
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "dev"'
+
+# ===== PROD LOG =====
+log_prod:
+  variables:
+    GIT_STRATEGY: none
+    GIT_CHECKOUT: "false"
+  stage: log
+  script:
+    - sudo journalctl -fu $PROD_SERVICE_NAME
+  tags:
+    - uwed(192.168.23.34)-gitlab-runner
+  when: manual
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
